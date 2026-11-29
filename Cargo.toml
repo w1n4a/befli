@@ -1,13 +1,13 @@
 [package]
 name = "befli"
-version = "2.7.4"
+version = "2.7.5"
 edition = "2021"
 description = "A simple flags-system packages for Rust"
 license = "MIT"
 repository = "https://github.com/w1n4a/befli"
 
 [lib]
-path = "src/core.rs"
+path = "src/lib.rs"
 
 [dependencies]
-color-print = "0.3.7"
+colors-rs = "1.0.0"

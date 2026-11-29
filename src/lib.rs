@@ -1,9 +1,8 @@
 #![allow(dead_code)]
+use colors_rs::{self, Color};
+use std::env::args;
 
-use color_print::{cformat, cprintln};
-use std::{env::args, fs, path::PathBuf};
-
-pub type PathGroup = Vec<PathBuf>;
+pub mod path;
 
 #[derive(Debug, Clone)]
 pub struct Flag {
@@ -35,6 +34,11 @@ pub enum Colors {
     None,
 }
 
+pub enum Alias<'flag> {
+    All,
+    Current(&'flag str),
+}
+
 #[derive(Debug, Clone)]
 pub struct Errors {
     pub types: ErrorsTypes,
@@ -59,10 +63,8 @@ pub trait Core {
     fn get_bio(&self, fl: &str) -> Option<&String>;
     fn parse(&self, fl: &str) -> Result<Vec<String>, Errors>;
     fn gen_help(&mut self, color: Colors);
-    fn search_path(&self) -> PathGroup;
-    fn search_subpath(&self, fl: &str) -> PathGroup;
-    fn search_subarg(&self, fl: &str) -> PathGroup;
-    fn alias(&self) -> Vec<String>;
+    fn search_subarg(&self, fl: &str) -> Vec<String>;
+    fn alias<'flag>(&self, flag: Alias<'flag>) -> Vec<String>;
 }
 
 pub trait Value {
@@ -132,7 +134,7 @@ impl Core for Flags {
         if self.args.contains(&fl.to_string()) {
             let mut pos: usize = 0;
             let mut val: usize = 0;
-            let flags: Vec<String> = self.alias();
+            let flags: Vec<String> = self.alias(Alias::All);
 
             let mut flag_name = "";
             let mut flag_val: usize = 0;
@@ -219,15 +221,16 @@ impl Core for Flags {
             println!("Help:\n");
             for i in &self.flags {
                 if i.name != "--help" {
-                    cprintln!(
+                    let it = i.name.as_str();
+                    println!(
                         "{} — {}",
                         match color {
-                            Colors::Blue => cformat!("<b>{}</>", i.name),
-                            Colors::Red => cformat!("<r>{}</>", i.name),
-                            Colors::Meta => cformat!("<m>{}</>", i.name),
-                            Colors::Green => cformat!("<g>{}</>", i.name),
-                            Colors::Yellow => cformat!("<y>{}</>", i.name),
-                            Colors::None => cformat!("{}", i.name),
+                            Colors::Blue => it.blue(),
+                            Colors::Red => it.red(),
+                            Colors::Meta => it.purple(),
+                            Colors::Green => it.green(),
+                            Colors::Yellow => it.yellow(),
+                            Colors::None => it.white(),
                         },
                         i.bio
                     )
@@ -236,98 +239,40 @@ impl Core for Flags {
             println!(
                 "\nType {} to open this menu",
                 match color {
-                    Colors::Blue => cformat!("<b>--help</>"),
-                    Colors::Red => cformat!("<r>--help</>"),
-                    Colors::Meta => cformat!("<m>--help</>"),
-                    Colors::Green => cformat!("<g>--help</>"),
-                    Colors::Yellow => cformat!("<y>--help</>"),
-                    Colors::None => cformat!("--help"),
+                    Colors::Blue => "--help".blue(),
+                    Colors::Red => "--help".red(),
+                    Colors::Meta => "--help".purple(),
+                    Colors::Green => "--help".green(),
+                    Colors::Yellow => "--help".yellow(),
+                    Colors::None => "--help".white(),
                 }
             )
         }
     }
-    fn search_path(&self) -> PathGroup {
-        let mut paths: PathGroup = PathGroup::new();
-        let args = &self.args;
-
+    fn alias<'flag>(&self, flag: Alias<'flag>) -> Vec<String> {
         let mut flags: Vec<String> = Vec::new();
-
         for i in &self.flags {
-            if i.value > 0 {
+            if let Alias::Current(flag) = flag {
+                if i.name == flag {
+                    flags.push(i.name.clone());
+                    for v in &i.alias {
+                        flags.push(v.clone());
+                    }
+                }
+            } else {
                 flags.push(i.name.clone());
-
                 for v in &i.alias {
                     flags.push(v.clone());
                 }
             }
         }
-
-        let mut val_val: Vec<String> = Vec::new();
-
-        for i in 0..args.len() {
-            for f in &self.flags {
-                if f.name == args[i] && f.value != 0 {
-                    match self.parse(&f.name) {
-                        Ok(val) => {
-                            val_val = val;
-                        }
-                        Err(_) => {}
-                    }
-                }
-            }
-            if i != 0 && val_val.contains(&args[i]) == false && fs::exists(&args[i]).unwrap() {
-                let p = fs::canonicalize(&args[i]).unwrap();
-                paths.push(p.clone());
-            }
-        }
-        paths
-    }
-    fn alias(&self) -> Vec<String> {
-        let mut flags: Vec<String> = Vec::new();
-        for i in &self.flags {
-            flags.push(i.name.clone());
-
-            for v in &i.alias {
-                flags.push(v.clone());
-            }
-        }
         flags
     }
-    fn search_subpath(&self, fl: &str) -> PathGroup {
+    fn search_subarg(&self, fl: &str) -> Vec<String> {
         let mut pos: usize = 0;
-        let mut path: PathGroup = PathGroup::new();
+        let mut path: Vec<String> = Vec::new();
 
-        let flags = self.alias();
-
-        for f in 0..self.args.len() {
-            if self.args[f] == fl {
-                pos = f;
-            }
-        }
-
-        for f in &self.flags {
-            if fl == f.name {
-                pos += f.value;
-            }
-        }
-
-        if pos != 0 {
-            for i in pos + 1..self.args.len() {
-                if fs::exists(&self.args[i]).unwrap() && flags.contains(&self.args[i]) == false {
-                    path.push(PathBuf::from(&self.args[i]));
-                } else if flags.contains(&self.args[i]) == true {
-                    break;
-                }
-            }
-        }
-
-        path
-    }
-    fn search_subarg(&self, fl: &str) -> PathGroup {
-        let mut pos: usize = 0;
-        let mut path: PathGroup = PathGroup::new();
-
-        let flags = self.alias();
+        let flags = self.alias(Alias::All);
 
         for f in 0..self.args.len() {
             if self.args[f] == fl {
@@ -344,7 +289,7 @@ impl Core for Flags {
         if pos != 0 {
             for i in pos + 1..self.args.len() {
                 if flags.contains(&self.args[i]) == false {
-                    path.push(PathBuf::from(&self.args[i]));
+                    path.push(self.args[i].to_string());
                 } else {
                     break;
                 }
