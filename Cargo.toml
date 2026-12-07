@@ -1,10 +1,12 @@
 [package]
 name = "befli"
-version = "3.0.0"
+version = "3.1.0"
 edition = "2021"
 description = "A simple flags-system packages for Rust"
 license = "MIT"
 repository = "https://github.com/w1n4a/befli"
+categories = ["command-line-interface", "command-line-utilities", "parser-implementations"]
+keywords = ["cli", "args", "argument", "parser", "flags"]
 
 [lib]
 path = "src/lib.rs"

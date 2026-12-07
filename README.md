@@ -260,11 +260,12 @@ It has three parts: Core, Value and Path. (And error system)
 ```
 
 ## Version
-* Project has **v3.0.0**:
+* Project has **v3.1.0**:
   1. New syntax
   2. Bug fix
   3. New module "path"
   4. Update func
+  5. Update `gen_help`
 
 
 ## License

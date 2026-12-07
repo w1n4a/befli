@@ -217,8 +217,14 @@ impl Core for Flags {
             for i in &self.flags {
                 if i.name != "--help" {
                     let it = i.name.as_str();
+                    let mut ali = String::new();
+                    if i.alias.len() > 0 {
+                        ali.push_str(" (");
+                        ali.push_str(&i.alias.join(", "));
+                        ali.push(')');
+                    }
                     println!(
-                        "{} — {}",
+                        "{}{} — {}",
                         match color {
                             Colors::Blue => it.blue(),
                             Colors::Red => it.red(),
@@ -226,6 +232,14 @@ impl Core for Flags {
                             Colors::Green => it.green(),
                             Colors::Yellow => it.yellow(),
                             Colors::None => it.white(),
+                        },
+                        match color {
+                            Colors::Blue => ali.blue(),
+                            Colors::Red => ali.red(),
+                            Colors::Meta => ali.purple(),
+                            Colors::Green => ali.green(),
+                            Colors::Yellow => ali.yellow(),
+                            Colors::None => ali.white(),
                         },
                         i.bio
                     )
