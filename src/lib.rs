@@ -1,8 +1,10 @@
-#![allow(dead_code)]
 use colors_rs::{self, Color};
 use std::env::args;
 
+mod help_tools;
 pub mod path;
+
+use help_tools::VecTools;
 
 #[derive(Debug, Clone)]
 pub struct Flag {
@@ -55,7 +57,7 @@ pub fn new() -> Flags {
 }
 
 pub trait Core {
-    fn add(&mut self, fl: &str);
+    fn add(&mut self, fl: &str) -> &mut Flag;
     fn get(&mut self, fl: &str) -> Option<&mut Flag>;
     fn get_name(&self, fl: &str) -> Option<&String>;
     fn get_status(&self, fl: &str) -> bool;
@@ -68,15 +70,15 @@ pub trait Core {
 }
 
 pub trait Value {
-    fn set_value(&mut self, val: usize) -> Option<&mut Flag>;
-    fn clear(&mut self) -> Option<&mut Flag>;
-    fn add_alias(&mut self, val: &str) -> Option<&mut Flag>;
-    fn rem_alias(&mut self, val: &str) -> Option<&mut Flag>;
-    fn set_bio(&mut self, val: &str) -> Option<&mut Flag>;
+    fn set_value(&mut self, val: usize) -> &mut Flag;
+    fn clear(&mut self) -> &mut Flag;
+    fn add_alias(&mut self, val: &str) -> &mut Flag;
+    fn rem_alias(&mut self, val: &str) -> &mut Flag;
+    fn set_bio(&mut self, val: &str) -> &mut Flag;
 }
 
 impl Core for Flags {
-    fn add(&mut self, fl: &str) {
+    fn add(&mut self, fl: &str) -> &mut Flag {
         let mut status = true;
 
         for i in &self.flags {
@@ -94,8 +96,9 @@ impl Core for Flags {
                     alias: Vec::new(),
                 };
                 self.flags.push(flag);
+                self.flags.last_mut().unwrap()
             }
-            _ => {}
+            _ => panic!("Befli: this flag is exists"),
         }
     }
     fn get(&mut self, fl: &str) -> Option<&mut Flag> {
@@ -131,19 +134,28 @@ impl Core for Flags {
         status
     }
     fn parse(&self, fl: &str) -> Result<Vec<String>, Errors> {
-        if self.args.contains(&fl.to_string()) {
+        let e_null = Errors {
+            types: ErrorsTypes::Null,
+            value: format!("Befli: flag '{}' has a null value", fl).to_string(),
+        };
+
+        let e_none = Errors {
+            types: ErrorsTypes::None,
+            value: format!("Befli: flag '{}' not in args", fl).to_string(),
+        };
+
+        let e_few = Errors {
+            types: ErrorsTypes::Few,
+            value: format!("Befli: too few args in flag '{}'", fl).to_string(),
+        };
+
+        if self.args.contains_vec(&self.alias(Alias::Current(fl))) {
             let mut pos: usize = 0;
             let mut val: usize = 0;
             let flags: Vec<String> = self.alias(Alias::All);
 
-            let mut flag_name = "";
-            let mut flag_val: usize = 0;
-
             for i in &self.flags {
                 if i.name == fl || i.alias.contains(&fl.to_string()) {
-                    flag_name = &i.name;
-                    flag_val = i.value.clone();
-
                     for v in 0..self.args.len() {
                         if self.args[v] == i.name || i.alias.contains(&self.args[v].to_string()) {
                             pos = v;
@@ -152,37 +164,23 @@ impl Core for Flags {
                     }
 
                     if i.value == 0 {
-                        return Err(Errors {
-                            types: ErrorsTypes::Null,
-                            value: format!("Flag '{}' has a null value", flag_name).to_string(),
-                        });
+                        return Err(e_null);
                     }
 
                     if pos + i.value >= self.args.len() {
-                        return Err(Errors {
-                            types: ErrorsTypes::Few,
-                            value: format!("Too few args: expected {}", flag_val).to_string(),
-                        });
+                        return Err(e_few);
                     }
                 }
             }
 
             match pos {
-                0 => {
-                    return Err(Errors {
-                        types: ErrorsTypes::None,
-                        value: format!("Flag '{}' not in args", flag_name).to_string(),
-                    })
-                }
+                0 => return Err(e_none),
                 _ => {
                     let mut res: Vec<String> = Vec::new();
                     for v in 1..=val {
                         let f = &self.args[pos + v];
                         if flags.contains(f) == true {
-                            return Err(Errors {
-                                types: ErrorsTypes::Few,
-                                value: format!("Too few args: expected {}", flag_val).to_string(),
-                            });
+                            return Err(e_few);
                         } else {
                             res.push(f.clone());
                         }
@@ -191,10 +189,7 @@ impl Core for Flags {
                 }
             }
         } else {
-            Err(Errors {
-                types: ErrorsTypes::None,
-                value: "Flag not in args".to_string(),
-            })
+            Err(e_none)
         }
     }
     fn get_pos(&self, fl: &str) -> usize {
@@ -215,8 +210,8 @@ impl Core for Flags {
         return None;
     }
     fn gen_help(&mut self, color: Colors) {
-        self.add("--help");
-        self.get("--help").set_bio("Open help menu");
+        self.add("--help").set_bio("Open help menu");
+
         if self.get_status("--help") {
             println!("Help:\n");
             for i in &self.flags {
@@ -300,57 +295,31 @@ impl Core for Flags {
     }
 }
 
-impl Value for Option<&mut Flag> {
-    fn set_value(&mut self, val: usize) -> Option<&mut Flag> {
-        match self {
-            Some(v) => {
-                v.value = val;
-                Some(v)
-            }
-            None => None,
-        }
+impl Value for Flag {
+    fn set_value(&mut self, val: usize) -> &mut Flag {
+        self.value = val;
+        self
     }
-    fn clear(&mut self) -> Option<&mut Flag> {
-        match self {
-            Some(v) => {
-                v.value = 0;
-                for _ in 0..v.alias.len() {
-                    v.alias.remove(0);
-                }
-                Some(v)
-            }
-            None => None,
-        }
+
+    fn clear(&mut self) -> &mut Flag {
+        self.value = 0;
+        self.alias.clear();
+        self
     }
-    fn add_alias(&mut self, val: &str) -> Option<&mut Flag> {
-        match self {
-            Some(v) => {
-                v.alias.push(val.to_string());
-                Some(v)
-            }
-            None => None,
-        }
-    } //TODO: сделать проверку
-    fn rem_alias(&mut self, val: &str) -> Option<&mut Flag> {
-        match self {
-            Some(v) => {
-                for i in 0..v.alias.len() {
-                    if v.alias[i] == val {
-                        v.alias.remove(i);
-                    }
-                }
-                Some(v)
-            }
-            None => None,
-        }
+    fn add_alias(&mut self, val: &str) -> &mut Flag {
+        self.alias.push(val.to_string());
+        self
     }
-    fn set_bio(&mut self, val: &str) -> Option<&mut Flag> {
-        match self {
-            Some(v) => {
-                v.bio = val.to_string();
-                Some(v)
+    fn rem_alias(&mut self, val: &str) -> &mut Flag {
+        for i in 0..self.alias.len() {
+            if self.alias[i] == val {
+                self.alias.remove(i);
             }
-            None => None,
         }
+        self
+    }
+    fn set_bio(&mut self, val: &str) -> &mut Flag {
+        self.bio = val.to_string();
+        self
     }
 }

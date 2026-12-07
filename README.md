@@ -1,7 +1,9 @@
 # Befli
 
 Befli is a minimalistic flag system for rust by w1n4a.
-It has two parts: Core and Value. (And error system)
+It has three parts: Core, Value and Path. (And error system)
+
+![Befli Image](image.png)
 
 ## Core:
 
@@ -73,6 +75,56 @@ It has two parts: Core and Value. (And error system)
     }
 ```
 
+### `get_bio` - gets bio of flag:
+```rust
+    use befli::Core;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.add("-s"); //add flag 's'
+        flags.get_bio("-s"); //get bio flag 's' (returns option)
+    }
+```
+
+### `gen_help` - generates help menu:
+```rust
+    use befli::Core;
+    use befli::Colors;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.add("-s"); //add flag 's'
+        flags.gen_help(Colors::Blue); //generate help menu
+    }
+```
+
+### `alias` - gets aliases of flag:
+```rust
+    use befli::Core;
+    use befli::Alias;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.add("-s"); //add flag 's'
+        flags.alias(Alias::All); //get aliases (returns vec)
+    }
+```
+
+### `search_subarg` - gets subargs after flag:
+```rust
+    use befli::Core;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.add("-s"); //add flag 's'
+        flags.search_subarg("-s"); //get subargs flag 's' (returns vec)
+    }
+```
+
 ### `parse` - gets count values after flag:
 ```rust
     use befli::Core;
@@ -98,48 +150,87 @@ It has two parts: Core and Value. (And error system)
 ### `set_value` - sets count values after flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
         let flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get("-s").set_value(1); //get flag 's' and set value
+        flags.add("-s").set_value(1); //add flag 's' and set value
     }
 ```
 
 ### `clear` - clears flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
         let flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get("-s").clear(); //get flag 's' and clear it
+        flags.add("-s").clear(); //add flag 's' and clear it
     }
 ```
 
 ### `add_alias` - adds alias for flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
         let flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get("-s").add_alias("--status"); //get flag 's' and add alias
+        flags.add("-s").add_alias("--status"); //add flag 's' and add alias
     }
 ```
 
 ### `rem_alias` - removes alias for flag:
 ```rust
     use befli::Core;
+    use befli::Value;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.add("-s").rem_alias("--status"); //add flag 's' and remove alias
+    }
+```
+
+### `set_bio` - sets bio for flag:
+```rust
+    use befli::Core;
+    use befli::Value;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.add("-s").set_bio("status flag"); //add flag 's' and set bio
+    }
+```
+
+## Path:
+
+### `search_path` - searches paths in args:
+```rust
+    use befli::Core;
+    use befli::path::Path;
+
+    fn main() {
+        let flags = befli::new(); //new group
+
+        flags.search_path(); //search paths in args (returns PathGroup)
+    }
+```
+
+### `search_subpath` - searches subpaths after flag:
+```rust
+    use befli::Core;
+    use befli::path::Path;
 
     fn main() {
         let flags = befli::new(); //new group
 
         flags.add("-s"); //add flag 's'
-        flags.get("-s").rem_alias("--status"); //get flag 's' and remove alias
+        flags.search_subpath("-s"); //search subpaths flag 's' (returns PathGroup)
     }
 ```
 
@@ -167,6 +258,14 @@ It has two parts: Core and Value. (And error system)
     }
 
 ```
+
+## Version
+* Project has **v3.0.0**:
+  1. New syntax
+  2. Bug fix
+  3. New module "path"
+  4. Update func
+
 
 ## License
 * Project uses **MIT** license
