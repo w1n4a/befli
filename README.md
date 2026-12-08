@@ -2,6 +2,7 @@
 
 Befli is a minimalistic flag system for rust by w1n4a.
 It has three parts: Core, Value and Path. (And error system)
+It uses `FlagKey` for safe work with flags.
 
 ![Befli Image](image.png)
 
@@ -12,7 +13,7 @@ It has three parts: Core, Value and Path. (And error system)
     use befli::Core;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
     }
 ```
 
@@ -21,81 +22,87 @@ It has three parts: Core, Value and Path. (And error system)
     use befli::Core;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
         flags.add("-s"); //add flag '-s'
     }
 ```
 
-### `get` - gets current flag for name:
+### `get` - gets current flag for key:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get("-s"); //get flag 's' (returns option)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.get(&s); //get flag 's' (returns option)
     }
 ```
 
 ### `get_name` - gets name of flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get_name("-s"); //get name flag 's' (returns option)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.get_name(&s); //get name flag 's' (returns option)
     }
 ```
 
 ### `get_status` - gets flag status in args:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get_status("-s"); //get status flag 's' (checks flag in args) (returns bool)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.get_status(&s); //get status flag 's' (checks flag in args) (returns bool)
     }
 ```
 
 ### `get_pos` - gets flag position in args:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get_pos("-s"); //get status flag 's' (checks flag position in args) (returns usize)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.get_pos(&s); //get status flag 's' (checks flag position in args) (returns usize)
     }
 ```
 
 ### `get_bio` - gets bio of flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.get_bio("-s"); //get bio flag 's' (returns option)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.get_bio(&s); //get bio flag 's' (returns option)
     }
 ```
 
 ### `gen_help` - generates help menu:
 ```rust
     use befli::Core;
+    use befli::Value;
     use befli::Colors;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
+        flags.add("-s").set_bio("status flag"); //add flag 's' with bio
         flags.gen_help(Colors::Blue); //generate help menu
     }
 ```
@@ -103,39 +110,43 @@ It has three parts: Core, Value and Path. (And error system)
 ### `alias` - gets aliases of flag:
 ```rust
     use befli::Core;
+    use befli::Value;
     use befli::Alias;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.alias(Alias::All); //get aliases (returns vec)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.alias(Alias::All); //get all aliases (returns vec)
+        flags.alias(Alias::Current(&s)); //get aliases for flag 's' (returns vec)
     }
 ```
 
 ### `search_subarg` - gets subargs after flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.search_subarg("-s"); //get subargs flag 's' (returns vec)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.search_subarg(&s); //get subargs flag 's' (returns vec)
     }
 ```
 
-### `parse` - gets count values after flag:
+### `parse` - gets values after flag:
 ```rust
     use befli::Core;
+    use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
+        let s = flags.add("-s").key(); //add flag 's' and get key
 
-        if flags.get_status("-s") { //check status in args
-            let r = flags.parse("-s"); //get values (returns result)
+        if flags.get_status(&s) { //check status in args
+            let r = flags.parse(&s); //get values (returns result)
 
             match r {
                 Ok(val) => { /* your code */}
@@ -153,21 +164,9 @@ It has three parts: Core, Value and Path. (And error system)
     use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
         flags.add("-s").set_value(1); //add flag 's' and set value
-    }
-```
-
-### `clear` - clears flag:
-```rust
-    use befli::Core;
-    use befli::Value;
-
-    fn main() {
-        let flags = befli::new(); //new group
-
-        flags.add("-s").clear(); //add flag 's' and clear it
     }
 ```
 
@@ -177,21 +176,9 @@ It has three parts: Core, Value and Path. (And error system)
     use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
         flags.add("-s").add_alias("--status"); //add flag 's' and add alias
-    }
-```
-
-### `rem_alias` - removes alias for flag:
-```rust
-    use befli::Core;
-    use befli::Value;
-
-    fn main() {
-        let flags = befli::new(); //new group
-
-        flags.add("-s").rem_alias("--status"); //add flag 's' and remove alias
     }
 ```
 
@@ -201,9 +188,21 @@ It has three parts: Core, Value and Path. (And error system)
     use befli::Value;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
         flags.add("-s").set_bio("status flag"); //add flag 's' and set bio
+    }
+```
+
+### `key` - gets key of flag:
+```rust
+    use befli::Core;
+    use befli::Value;
+
+    fn main() {
+        let mut flags = befli::new(); //new group
+
+        let s = flags.add("-s").key(); //add flag 's' and get key (returns FlagKey)
     }
 ```
 
@@ -215,7 +214,7 @@ It has three parts: Core, Value and Path. (And error system)
     use befli::path::Path;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
         flags.search_path(); //search paths in args (returns PathGroup)
     }
@@ -224,13 +223,14 @@ It has three parts: Core, Value and Path. (And error system)
 ### `search_subpath` - searches subpaths after flag:
 ```rust
     use befli::Core;
+    use befli::Value;
     use befli::path::Path;
 
     fn main() {
-        let flags = befli::new(); //new group
+        let mut flags = befli::new(); //new group
 
-        flags.add("-s"); //add flag 's'
-        flags.search_subpath("-s"); //search subpaths flag 's' (returns PathGroup)
+        let s = flags.add("-s").key(); //add flag 's' and get key
+        flags.search_subpath(&s); //search subpaths flag 's' (returns PathGroup)
     }
 ```
 
@@ -243,10 +243,9 @@ It has three parts: Core, Value and Path. (And error system)
 
     fn main() {
         let mut fl = befli::new();
-        fl.add("-p");
-        fl.get("-p").set_value(1);
+        let p = fl.add("-p").set_value(1).key();
 
-        let i = fl.parse("-p");
+        let i = fl.parse(&p);
         match i {
             Ok(v) => println!("Ok: {:?}", v),
             Err(v) => match v.types {
@@ -260,12 +259,11 @@ It has three parts: Core, Value and Path. (And error system)
 ```
 
 ## Version
-* Project has **v3.1.0**:
-  1. New syntax
-  2. Bug fix
-  3. New module "path"
-  4. Update func
-  5. Update `gen_help`
+* Project has **v4.0.0-keys**:
+  1. New type `FlagKey`
+  2. New func `key`
+  3. Update Core and Path
+  4. Delete `clear` and `rem_alias`
 
 
 ## License

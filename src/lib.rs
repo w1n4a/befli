@@ -6,6 +6,9 @@ pub mod path;
 
 use help_tools::VecTools;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlagKey(String);
+
 #[derive(Debug, Clone)]
 pub struct Flag {
     pub name: String,
@@ -38,7 +41,7 @@ pub enum Colors {
 
 pub enum Alias<'flag> {
     All,
-    Current(&'flag str),
+    Current(&'flag FlagKey),
 }
 
 #[derive(Debug, Clone)]
@@ -58,33 +61,30 @@ pub fn new() -> Flags {
 
 pub trait Core {
     fn add(&mut self, fl: &str) -> &mut Flag;
-    fn get(&mut self, fl: &str) -> Option<&mut Flag>;
-    fn get_name(&self, fl: &str) -> Option<&String>;
-    fn get_status(&self, fl: &str) -> bool;
-    fn get_pos(&self, fl: &str) -> usize;
-    fn get_bio(&self, fl: &str) -> Option<&String>;
-    fn parse(&self, fl: &str) -> Result<Vec<String>, Errors>;
+    fn get(&mut self, fl: &FlagKey) -> Option<&mut Flag>;
+    fn get_name(&self, fl: &FlagKey) -> Option<&String>;
+    fn get_status(&self, fl: &FlagKey) -> bool;
+    fn get_pos(&self, fl: &FlagKey) -> usize;
+    fn get_bio(&self, fl: &FlagKey) -> Option<&String>;
+    fn parse(&self, fl: &FlagKey) -> Result<Vec<String>, Errors>;
     fn gen_help(&mut self, color: Colors);
-    fn search_subarg(&self, fl: &str) -> Vec<String>;
+    fn search_subarg(&self, fl: &FlagKey) -> Vec<String>;
     fn alias<'flag>(&self, flag: Alias<'flag>) -> Vec<String>;
 }
 
 pub trait Value {
     fn set_value(&mut self, val: usize) -> &mut Flag;
-    fn clear(&mut self) -> &mut Flag;
     fn add_alias(&mut self, val: &str) -> &mut Flag;
-    fn rem_alias(&mut self, val: &str) -> &mut Flag;
     fn set_bio(&mut self, val: &str) -> &mut Flag;
+    fn key(&self) -> FlagKey;
 }
 
 impl Core for Flags {
     fn add(&mut self, fl: &str) -> &mut Flag {
         let mut status = true;
 
-        for i in &self.flags {
-            if i.name == fl {
-                status = false;
-            }
+        if self.alias(Alias::All).contains(&fl.to_string()) {
+            status = false;
         }
 
         match status {
@@ -101,28 +101,28 @@ impl Core for Flags {
             _ => panic!("Befli: this flag is exists"),
         }
     }
-    fn get(&mut self, fl: &str) -> Option<&mut Flag> {
+    fn get(&mut self, fl: &FlagKey) -> Option<&mut Flag> {
         for i in &mut self.flags {
-            if i.name == fl {
+            if i.name == fl.0 {
                 return Some(i);
             }
         }
         None
     }
-    fn get_name(&self, fl: &str) -> Option<&String> {
+    fn get_name(&self, fl: &FlagKey) -> Option<&String> {
         for i in &self.flags {
-            if i.name == fl {
+            if i.name == fl.0 {
                 return Some(&i.name);
             }
         }
 
         None
     }
-    fn get_status(&self, fl: &str) -> bool {
+    fn get_status(&self, fl: &FlagKey) -> bool {
         let mut status = false;
 
         for v in &self.flags {
-            if v.name == fl || v.alias.contains(&fl.to_string()) {
+            if v.name == fl.0 || v.alias.contains(&fl.0) {
                 for i in &self.args {
                     if *i == v.name || v.alias.contains(i) {
                         status = true
@@ -133,20 +133,22 @@ impl Core for Flags {
 
         status
     }
-    fn parse(&self, fl: &str) -> Result<Vec<String>, Errors> {
+    fn parse(&self, fl: &FlagKey) -> Result<Vec<String>, Errors> {
+        let fl_key: String = fl.0.to_string();
+
         let e_null = Errors {
             types: ErrorsTypes::Null,
-            value: format!("Befli: flag '{}' has a null value", fl).to_string(),
+            value: format!("Befli: flag '{}' has a null value", fl_key).to_string(),
         };
 
         let e_none = Errors {
             types: ErrorsTypes::None,
-            value: format!("Befli: flag '{}' not in args", fl).to_string(),
+            value: format!("Befli: flag '{}' not in args", fl_key).to_string(),
         };
 
         let e_few = Errors {
             types: ErrorsTypes::Few,
-            value: format!("Befli: too few args in flag '{}'", fl).to_string(),
+            value: format!("Befli: too few args in flag '{}'", fl_key).to_string(),
         };
 
         if self.args.contains_vec(&self.alias(Alias::Current(fl))) {
@@ -155,7 +157,7 @@ impl Core for Flags {
             let flags: Vec<String> = self.alias(Alias::All);
 
             for i in &self.flags {
-                if i.name == fl || i.alias.contains(&fl.to_string()) {
+                if i.name == fl_key || i.alias.contains(&fl_key) {
                     for v in 0..self.args.len() {
                         if self.args[v] == i.name || i.alias.contains(&self.args[v].to_string()) {
                             pos = v;
@@ -192,27 +194,27 @@ impl Core for Flags {
             Err(e_none)
         }
     }
-    fn get_pos(&self, fl: &str) -> usize {
+    fn get_pos(&self, fl: &FlagKey) -> usize {
         for i in 0..self.args.len() {
-            if &self.args[i] == fl {
+            if &self.args[i] == &fl.0 {
                 return i;
             }
         }
 
         return 0;
     }
-    fn get_bio(&self, fl: &str) -> Option<&String> {
+    fn get_bio(&self, fl: &FlagKey) -> Option<&String> {
         for i in &self.flags {
-            if i.name == fl {
+            if i.name == fl.0 {
                 return Some(&i.bio);
             }
         }
         return None;
     }
     fn gen_help(&mut self, color: Colors) {
-        self.add("--help").set_bio("Open help menu");
+        let help = self.add("--help").set_bio("Open help menu").key();
 
-        if self.get_status("--help") {
+        if self.get_status(&help) {
             println!("Help:\n");
             for i in &self.flags {
                 if i.name != "--help" {
@@ -262,7 +264,7 @@ impl Core for Flags {
         let mut flags: Vec<String> = Vec::new();
         for i in &self.flags {
             if let Alias::Current(flag) = flag {
-                if i.name == flag {
+                if i.name == flag.0 {
                     flags.push(i.name.clone());
                     for v in &i.alias {
                         flags.push(v.clone());
@@ -277,20 +279,20 @@ impl Core for Flags {
         }
         flags
     }
-    fn search_subarg(&self, fl: &str) -> Vec<String> {
+    fn search_subarg(&self, fl: &FlagKey) -> Vec<String> {
         let mut pos: usize = 0;
         let mut path: Vec<String> = Vec::new();
 
         let flags = self.alias(Alias::All);
 
         for f in 0..self.args.len() {
-            if self.args[f] == fl {
+            if self.args[f] == fl.0 {
                 pos = f;
             }
         }
 
         for f in &self.flags {
-            if fl == f.name {
+            if fl.0 == f.name {
                 pos += f.value;
             }
         }
@@ -315,25 +317,16 @@ impl Value for Flag {
         self
     }
 
-    fn clear(&mut self) -> &mut Flag {
-        self.value = 0;
-        self.alias.clear();
-        self
-    }
     fn add_alias(&mut self, val: &str) -> &mut Flag {
         self.alias.push(val.to_string());
         self
     }
-    fn rem_alias(&mut self, val: &str) -> &mut Flag {
-        for i in 0..self.alias.len() {
-            if self.alias[i] == val {
-                self.alias.remove(i);
-            }
-        }
-        self
-    }
+
     fn set_bio(&mut self, val: &str) -> &mut Flag {
         self.bio = val.to_string();
         self
+    }
+    fn key(&self) -> FlagKey {
+        FlagKey(self.name.clone())
     }
 }
