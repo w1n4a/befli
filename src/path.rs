@@ -18,7 +18,7 @@ impl Path for Flags {
 
         let mut flags: Vec<String> = Vec::new();
 
-        for i in &self.flags {
+        for (_, i) in &self.flags {
             if i.value > 0 {
                 flags.push(i.name.clone());
 
@@ -31,7 +31,7 @@ impl Path for Flags {
         let mut val_val: Vec<String> = Vec::new();
 
         for i in 0..args.len() {
-            for f in &self.flags {
+            for (_, f) in &self.flags {
                 if f.name == args[i] && f.value != 0 {
                     match self.parse(&f.key()) {
                         Ok(val) => {
@@ -54,17 +54,13 @@ impl Path for Flags {
 
         let flags = self.alias(crate::Alias::All);
 
-        for f in 0..self.args.len() {
-            if self.args[f] == fl.0 {
-                pos = f;
+        if let Some(flag) = self.flags.get(&fl.id) {
+            for f in 0..self.args.len() {
+                if self.args[f] == flag.name {
+                    pos = f + flag.value;
+                }
             }
-        }
-
-        for f in &self.flags {
-            if fl.0 == f.name {
-                pos += f.value;
-            }
-        }
+        };
 
         if pos != 0 {
             for i in pos + 1..self.args.len() {

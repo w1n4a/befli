@@ -1,7 +1,7 @@
 [package]
 name = "befli"
-version = "3.1.0"
-edition = "2021"
+version = "4.0.0"
+edition = "2024"
 description = "A simple flags-system packages for Rust"
 license = "MIT"
 repository = "https://github.com/w1n4a/befli"

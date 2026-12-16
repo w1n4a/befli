@@ -1,4 +1,5 @@
 use colors_rs::{self, Color};
+use std::collections::HashMap;
 use std::env::args;
 
 mod help_tools;
@@ -7,7 +8,9 @@ pub mod path;
 use help_tools::VecTools;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FlagKey(String);
+pub struct FlagKey {
+    id: String,
+}
 
 #[derive(Debug, Clone)]
 pub struct Flag {
@@ -19,7 +22,7 @@ pub struct Flag {
 
 #[derive(Debug, Clone)]
 pub struct Flags {
-    pub flags: Vec<Flag>,
+    pub flags: HashMap<String, Flag>,
     pub args: Vec<String>,
 }
 
@@ -52,7 +55,7 @@ pub struct Errors {
 
 pub fn new() -> Flags {
     let flag = Flags {
-        flags: Vec::new(),
+        flags: HashMap::new(),
         args: args().collect(),
     };
 
@@ -64,7 +67,7 @@ pub trait Core {
     fn get(&mut self, fl: &FlagKey) -> Option<&mut Flag>;
     fn get_name(&self, fl: &FlagKey) -> Option<&String>;
     fn get_status(&self, fl: &FlagKey) -> bool;
-    fn get_pos(&self, fl: &FlagKey) -> usize;
+    fn get_pos(&self, fl: &FlagKey) -> Option<usize>;
     fn get_bio(&self, fl: &FlagKey) -> Option<&String>;
     fn parse(&self, fl: &FlagKey) -> Result<Vec<String>, Errors>;
     fn gen_help(&mut self, color: Colors);
@@ -95,60 +98,59 @@ impl Core for Flags {
                     bio: String::new(),
                     alias: Vec::new(),
                 };
-                self.flags.push(flag);
-                self.flags.last_mut().unwrap()
+                self.flags.insert(fl.to_string(), flag);
+                self.flags.get_mut(&fl.to_string()).unwrap()
             }
             _ => panic!("Befli: this flag is exists"),
         }
     }
     fn get(&mut self, fl: &FlagKey) -> Option<&mut Flag> {
-        for i in &mut self.flags {
-            if i.name == fl.0 {
-                return Some(i);
-            }
-        }
-        None
+        self.flags.get_mut(&fl.id)
     }
     fn get_name(&self, fl: &FlagKey) -> Option<&String> {
-        for i in &self.flags {
-            if i.name == fl.0 {
-                return Some(&i.name);
-            }
+        if let Some(i) = self.flags.get(&fl.id) {
+            Some(&i.name)
+        } else {
+            None
         }
-
-        None
     }
     fn get_status(&self, fl: &FlagKey) -> bool {
         let mut status = false;
+        let Some(v) = self.flags.get(&fl.id) else {
+            return false;
+        };
 
-        for v in &self.flags {
-            if v.name == fl.0 || v.alias.contains(&fl.0) {
-                for i in &self.args {
-                    if *i == v.name || v.alias.contains(i) {
-                        status = true
-                    }
-                }
+        for i in &self.args {
+            if *i == v.name || v.alias.contains(i) {
+                status = true
             }
         }
 
         status
     }
     fn parse(&self, fl: &FlagKey) -> Result<Vec<String>, Errors> {
-        let fl_key: String = fl.0.to_string();
+        let e_key = Errors {
+            types: ErrorsTypes::Null,
+            value: "Befli: invalid key".to_string(),
+        };
+
+        let Some(fl_key) = self.flags.get(&fl.id) else {
+            return Err(e_key);
+        };
 
         let e_null = Errors {
             types: ErrorsTypes::Null,
-            value: format!("Befli: flag '{}' has a null value", fl_key).to_string(),
+            value: format!("Befli: flag '{}' has a null value", fl_key.name).to_string(),
         };
 
         let e_none = Errors {
             types: ErrorsTypes::None,
-            value: format!("Befli: flag '{}' not in args", fl_key).to_string(),
+            value: format!("Befli: flag '{}' not in args", fl_key.name).to_string(),
         };
 
         let e_few = Errors {
             types: ErrorsTypes::Few,
-            value: format!("Befli: too few args in flag '{}'", fl_key).to_string(),
+            value: format!("Befli: too few args in flag '{}'", fl_key.name).to_string(),
         };
 
         if self.args.contains_vec(&self.alias(Alias::Current(fl))) {
@@ -156,23 +158,19 @@ impl Core for Flags {
             let mut val: usize = 0;
             let flags: Vec<String> = self.alias(Alias::All);
 
-            for i in &self.flags {
-                if i.name == fl_key || i.alias.contains(&fl_key) {
-                    for v in 0..self.args.len() {
-                        if self.args[v] == i.name || i.alias.contains(&self.args[v].to_string()) {
-                            pos = v;
-                            val = i.value;
-                        }
-                    }
-
-                    if i.value == 0 {
-                        return Err(e_null);
-                    }
-
-                    if pos + i.value >= self.args.len() {
-                        return Err(e_few);
-                    }
+            for v in 0..self.args.len() {
+                if self.args[v] == fl_key.name || fl_key.alias.contains(&self.args[v].to_string()) {
+                    pos = v;
+                    val = fl_key.value;
                 }
+            }
+
+            if fl_key.value == 0 {
+                return Err(e_null);
+            }
+
+            if pos + fl_key.value >= self.args.len() {
+                return Err(e_few);
             }
 
             match pos {
@@ -194,29 +192,32 @@ impl Core for Flags {
             Err(e_none)
         }
     }
-    fn get_pos(&self, fl: &FlagKey) -> usize {
+    fn get_pos(&self, fl: &FlagKey) -> Option<usize> {
+        let Some(f) = self.flags.get(&fl.id) else {
+            return None;
+        };
+
         for i in 0..self.args.len() {
-            if &self.args[i] == &fl.0 {
-                return i;
+            if &self.args[i] == &f.name {
+                return Some(i);
             }
         }
 
-        return 0;
+        None
     }
     fn get_bio(&self, fl: &FlagKey) -> Option<&String> {
-        for i in &self.flags {
-            if i.name == fl.0 {
-                return Some(&i.bio);
-            }
+        if let Some(i) = self.flags.get(&fl.id) {
+            Some(&i.bio)
+        } else {
+            None
         }
-        return None;
     }
     fn gen_help(&mut self, color: Colors) {
         let help = self.add("--help").set_bio("Open help menu").key();
 
         if self.get_status(&help) {
             println!("Help:\n");
-            for i in &self.flags {
+            for (_, i) in &self.flags {
                 if i.name != "--help" {
                     let it = i.name.as_str();
                     let mut ali = String::new();
@@ -262,15 +263,15 @@ impl Core for Flags {
     }
     fn alias<'flag>(&self, flag: Alias<'flag>) -> Vec<String> {
         let mut flags: Vec<String> = Vec::new();
-        for i in &self.flags {
-            if let Alias::Current(flag) = flag {
-                if i.name == flag.0 {
-                    flags.push(i.name.clone());
-                    for v in &i.alias {
-                        flags.push(v.clone());
-                    }
-                }
-            } else {
+        if let Alias::Current(f) = flag
+            && let Some(flag) = self.flags.get(&f.id)
+        {
+            flags.push(flag.name.clone());
+            for v in &flag.alias {
+                flags.push(v.clone());
+            }
+        } else {
+            for i in self.flags.values() {
                 flags.push(i.name.clone());
                 for v in &i.alias {
                     flags.push(v.clone());
@@ -285,15 +286,11 @@ impl Core for Flags {
 
         let flags = self.alias(Alias::All);
 
-        for f in 0..self.args.len() {
-            if self.args[f] == fl.0 {
-                pos = f;
-            }
-        }
-
-        for f in &self.flags {
-            if fl.0 == f.name {
-                pos += f.value;
+        if let Some(f) = self.flags.get(&fl.id) {
+            for v in 0..self.args.len() {
+                if self.args[v] == f.name {
+                    pos = v + f.value;
+                }
             }
         }
 
@@ -327,6 +324,8 @@ impl Value for Flag {
         self
     }
     fn key(&self) -> FlagKey {
-        FlagKey(self.name.clone())
+        FlagKey {
+            id: self.name.clone(),
+        }
     }
 }
