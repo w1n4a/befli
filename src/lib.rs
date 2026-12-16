@@ -198,7 +198,7 @@ impl Core for Flags {
         };
 
         for i in 0..self.args.len() {
-            if &self.args[i] == &f.name {
+            if &self.args[i].trim() == &f.name {
                 return Some(i);
             }
         }
